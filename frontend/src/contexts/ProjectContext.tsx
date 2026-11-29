@@ -12,7 +12,7 @@ const ProjectContext = createContext<ProjectContextType | undefined>(undefined);
 const STORAGE_KEY = "canon-builder-active-project";
 
 export function ProjectProvider({ children }: { children: ReactNode }) {
-  const [activeProject, setActiveProjectState] = useState<Project | null>(() => {
+  const [storedProject, setActiveProjectState] = useState<Project | null>(() => {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {
       try {
@@ -28,14 +28,15 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
   // Reconcile localStorage hydration against the server's project list.
   // If the stored project no longer exists (e.g. deleted in another session),
-  // clear it so chat/documents/etc. don't fire API calls against a 404.
+  // treat it as cleared so chat/documents/etc. don't fire API calls against a 404.
+  // The active project is derived during render; the effect only tidies storage.
+  const isStale =
+    !!projects && !!storedProject && !projects.some((p) => p.id === storedProject.id);
+  const activeProject = isStale ? null : storedProject;
+
   useEffect(() => {
-    if (!projects || !activeProject) return;
-    if (!projects.some((p) => p.id === activeProject.id)) {
-      setActiveProjectState(null);
-      localStorage.removeItem(STORAGE_KEY);
-    }
-  }, [projects, activeProject]);
+    if (isStale) localStorage.removeItem(STORAGE_KEY);
+  }, [isStale]);
 
   const setActiveProject = (project: Project | null) => {
     setActiveProjectState(project);
